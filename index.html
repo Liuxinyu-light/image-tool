@@ -1,0 +1,355 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>图片批量处理工具</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+            background: #f5f5f5;
+            padding: 20px;
+            color: #333;
+        }
+        h1 {
+            text-align: center;
+            margin-bottom: 24px;
+            font-size: 24px;
+        }
+        .section {
+            background: #fff;
+            border-radius: 8px;
+            padding: 20px;
+            margin-bottom: 16px;
+            box-shadow: 0 1px 3px rgba(0,0,0,0.1);
+        }
+        .section h2 {
+            font-size: 16px;
+            margin-bottom: 12px;
+            color: #555;
+        }
+        .upload-area {
+            border: 2px dashed #ccc;
+            border-radius: 8px;
+            padding: 30px;
+            text-align: center;
+            cursor: pointer;
+            transition: border-color 0.2s;
+        }
+        .upload-area:hover { border-color: #f56c6c; }
+        .upload-area.has-file { border-color: #67c23a; background: #f0f9eb; }
+        .upload-area input { display: none; }
+        .upload-area p { color: #999; font-size: 14px; }
+        .banner-preview {
+            margin-top: 12px;
+            text-align: center;
+        }
+        .banner-preview img {
+            max-width: 300px;
+            max-height: 60px;
+            border: 1px solid #eee;
+        }
+        .btn {
+            display: inline-block;
+            padding: 10px 24px;
+            background: #f56c6c;
+            color: #fff;
+            border: none;
+            border-radius: 6px;
+            font-size: 14px;
+            cursor: pointer;
+            margin-right: 8px;
+            margin-top: 12px;
+        }
+        .btn:hover { background: #e04040; }
+        .btn:disabled { background: #ccc; cursor: not-allowed; }
+        .btn-green { background: #67c23a; }
+        .btn-green:hover { background: #529b2e; }
+        .results {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(200px, 1fr));
+            gap: 16px;
+            margin-top: 16px;
+        }
+        .result-item {
+            text-align: center;
+        }
+        .result-item img {
+            width: 100%;
+            border-radius: 4px;
+            border: 1px solid #eee;
+        }
+        .result-item a {
+            display: inline-block;
+            margin-top: 6px;
+            font-size: 12px;
+            color: #f56c6c;
+            text-decoration: none;
+        }
+        .result-item a:hover { text-decoration: underline; }
+        .status {
+            font-size: 13px;
+            color: #999;
+            margin-top: 8px;
+        }
+        .image-list {
+            display: grid;
+            grid-template-columns: repeat(auto-fill, minmax(120px, 1fr));
+            gap: 12px;
+            margin-top: 12px;
+        }
+        .image-list-item {
+            position: relative;
+            border-radius: 4px;
+            overflow: hidden;
+            border: 1px solid #eee;
+        }
+        .image-list-item img {
+            width: 100%;
+            aspect-ratio: 1;
+            object-fit: cover;
+            display: block;
+        }
+        .image-list-item .delete-btn {
+            position: absolute;
+            top: 4px;
+            right: 4px;
+            width: 22px;
+            height: 22px;
+            background: rgba(245, 108, 108, 0.9);
+            color: #fff;
+            border: none;
+            border-radius: 50%;
+            font-size: 14px;
+            line-height: 22px;
+            text-align: center;
+            cursor: pointer;
+        }
+        .image-list-item .delete-btn:hover { background: #e04040; }
+        .image-list-item .file-name {
+            font-size: 11px;
+            color: #666;
+            padding: 4px;
+            text-align: center;
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+        }
+    </style>
+</head>
+<body>
+    <h1>图片批量处理工具</h1>
+
+    <div class="section">
+        <h2>第一步：上传横幅素材</h2>
+        <div class="upload-area" id="bannerArea">
+            <p>点击或拖拽上传横幅图片（顶好剧场【端原生】）</p>
+            <input type="file" id="bannerInput" accept="image/*">
+        </div>
+        <div class="banner-preview" id="bannerPreview"></div>
+    </div>
+
+    <div class="section">
+        <h2>第二步：批量上传内容图片</h2>
+        <div class="upload-area" id="imagesArea">
+            <p>点击或拖拽上传图片（支持多选）</p>
+            <input type="file" id="imagesInput" accept="image/*" multiple>
+        </div>
+        <div class="status" id="imagesStatus"></div>
+        <div class="image-list" id="imageList"></div>
+    </div>
+
+    <div class="section">
+        <h2>第三步：处理并下载</h2>
+        <button class="btn" id="processBtn" disabled>开始处理</button>
+        <button class="btn btn-green" id="downloadAllBtn" disabled>全部下载</button>
+        <div class="status" id="processStatus"></div>
+        <div class="results" id="results"></div>
+    </div>
+
+    <script>
+        let bannerImg = null;
+        let imageFiles = [];
+        let processedImages = [];
+
+        const bannerArea = document.getElementById('bannerArea');
+        const bannerInput = document.getElementById('bannerInput');
+        const bannerPreview = document.getElementById('bannerPreview');
+        const imagesArea = document.getElementById('imagesArea');
+        const imagesInput = document.getElementById('imagesInput');
+        const imagesStatus = document.getElementById('imagesStatus');
+        const imageList = document.getElementById('imageList');
+        const processBtn = document.getElementById('processBtn');
+        const downloadAllBtn = document.getElementById('downloadAllBtn');
+        const processStatus = document.getElementById('processStatus');
+        const results = document.getElementById('results');
+
+        bannerArea.addEventListener('click', () => bannerInput.click());
+        imagesArea.addEventListener('click', (e) => {
+            if (e.target === imagesArea || e.target === imagesArea.querySelector('p')) {
+                imagesInput.click();
+            }
+        });
+
+        bannerArea.addEventListener('dragover', e => { e.preventDefault(); bannerArea.style.borderColor = '#f56c6c'; });
+        bannerArea.addEventListener('dragleave', () => { bannerArea.style.borderColor = bannerImg ? '#67c23a' : '#ccc'; });
+        bannerArea.addEventListener('drop', e => {
+            e.preventDefault();
+            if (e.dataTransfer.files[0]) loadBanner(e.dataTransfer.files[0]);
+        });
+
+        imagesArea.addEventListener('dragover', e => { e.preventDefault(); imagesArea.style.borderColor = '#f56c6c'; });
+        imagesArea.addEventListener('dragleave', () => { imagesArea.style.borderColor = imageFiles.length ? '#67c23a' : '#ccc'; });
+        imagesArea.addEventListener('drop', e => {
+            e.preventDefault();
+            loadImages(e.dataTransfer.files);
+        });
+
+        bannerInput.addEventListener('change', e => {
+            if (e.target.files[0]) loadBanner(e.target.files[0]);
+        });
+
+        imagesInput.addEventListener('change', e => {
+            loadImages(e.target.files);
+        });
+
+        function loadBanner(file) {
+            const reader = new FileReader();
+            reader.onload = e => {
+                const img = new Image();
+                img.onload = () => {
+                    bannerImg = img;
+                    bannerArea.classList.add('has-file');
+                    bannerPreview.innerHTML = `<img src="${e.target.result}">`;
+                    updateProcessBtn();
+                };
+                img.src = e.target.result;
+            };
+            reader.readAsDataURL(file);
+        }
+
+        function loadImages(files) {
+            const newFiles = Array.from(files).filter(f => f.type.startsWith('image/'));
+            imageFiles = imageFiles.concat(newFiles);
+            renderImageList();
+            updateProcessBtn();
+        }
+
+        function removeImage(index) {
+            imageFiles.splice(index, 1);
+            renderImageList();
+            updateProcessBtn();
+        }
+
+        function renderImageList() {
+            imageList.innerHTML = '';
+            if (imageFiles.length === 0) {
+                imagesArea.classList.remove('has-file');
+                imagesStatus.textContent = '';
+                return;
+            }
+            imagesArea.classList.add('has-file');
+            imagesStatus.textContent = `已选择 ${imageFiles.length} 张图片`;
+            imageFiles.forEach((file, i) => {
+                const item = document.createElement('div');
+                item.className = 'image-list-item';
+                const url = URL.createObjectURL(file);
+                item.innerHTML = `
+                    <img src="${url}">
+                    <button class="delete-btn" title="删除">&times;</button>
+                    <div class="file-name">${file.name}</div>
+                `;
+                item.querySelector('.delete-btn').addEventListener('click', e => {
+                    e.stopPropagation();
+                    removeImage(i);
+                });
+                imageList.appendChild(item);
+            });
+        }
+
+        function updateProcessBtn() {
+            processBtn.disabled = !(bannerImg && imageFiles.length > 0);
+        }
+
+        processBtn.addEventListener('click', async () => {
+            processBtn.disabled = true;
+            downloadAllBtn.disabled = true;
+            results.innerHTML = '';
+            processedImages = [];
+            processStatus.textContent = '处理中...';
+
+            for (let i = 0; i < imageFiles.length; i++) {
+                processStatus.textContent = `处理中... (${i + 1}/${imageFiles.length})`;
+                const dataUrl = await processImage(imageFiles[i]);
+                processedImages.push({ name: imageFiles[i].name, dataUrl });
+
+                const item = document.createElement('div');
+                item.className = 'result-item';
+                item.innerHTML = `
+                    <img src="${dataUrl}">
+                    <a href="${dataUrl}" download="${getOutputName(imageFiles[i].name)}">下载</a>
+                `;
+                results.appendChild(item);
+            }
+
+            processStatus.textContent = `处理完成，共 ${processedImages.length} 张`;
+            processBtn.disabled = false;
+            downloadAllBtn.disabled = false;
+            updateProcessBtn();
+        });
+
+        downloadAllBtn.addEventListener('click', () => {
+            processedImages.forEach((img, i) => {
+                setTimeout(() => {
+                    const a = document.createElement('a');
+                    a.href = img.dataUrl;
+                    a.download = getOutputName(img.name);
+                    document.body.appendChild(a);
+                    a.click();
+                    document.body.removeChild(a);
+                }, i * 200);
+            });
+        });
+
+        function getOutputName(originalName) {
+            const dot = originalName.lastIndexOf('.');
+            const base = dot > 0 ? originalName.substring(0, dot) : originalName;
+            return `${base}_512.png`;
+        }
+
+        function processImage(file) {
+            return new Promise(resolve => {
+                const reader = new FileReader();
+                reader.onload = e => {
+                    const img = new Image();
+                    img.onload = () => {
+                        const contentW = 512;
+                        const contentH = 420;
+
+                        // Banner scaled to 512px wide, proportional height
+                        const bannerScale = contentW / bannerImg.width;
+                        const bannerH = Math.round(bannerImg.height * bannerScale);
+
+                        // Final canvas: banner + content stacked vertically
+                        const canvas = document.createElement('canvas');
+                        canvas.width = contentW;
+                        canvas.height = bannerH + contentH;
+                        const ctx = canvas.getContext('2d');
+
+                        // Draw banner at top
+                        ctx.drawImage(bannerImg, 0, 0, contentW, bannerH);
+
+                        // Stretch content image to 512x420, placed below banner
+                        ctx.drawImage(img, 0, 0, img.width, img.height, 0, bannerH, contentW, contentH);
+
+                        resolve(canvas.toDataURL('image/png'));
+                    };
+                    img.src = e.target.result;
+                };
+                reader.readAsDataURL(file);
+            });
+        }
+    </script>
+</body>
+</html>
