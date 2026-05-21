@@ -315,7 +315,7 @@
         function getOutputName(originalName) {
             const dot = originalName.lastIndexOf('.');
             const base = dot > 0 ? originalName.substring(0, dot) : originalName;
-            return `${base}_512.png`;
+            return `${base}_512.jpg`;
         }
 
         function processImage(file) {
@@ -343,7 +343,14 @@
                         // Stretch content image to 512x420, placed below banner
                         ctx.drawImage(img, 0, 0, img.width, img.height, 0, bannerH, contentW, contentH);
 
-                        resolve(canvas.toDataURL('image/png'));
+                        // Compress to JPEG, ensure under 100KB
+                        let quality = 0.92;
+                        let dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        while (dataUrl.length * 0.75 > 100 * 1024 && quality > 0.1) {
+                            quality -= 0.05;
+                            dataUrl = canvas.toDataURL('image/jpeg', quality);
+                        }
+                        resolve(dataUrl);
                     };
                     img.src = e.target.result;
                 };
